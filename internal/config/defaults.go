@@ -18,16 +18,13 @@ linters:
     - unused
     - wsl_v5
   exclusions:
+    presets:
+      - std-error-handling
     rules:
       - path: _test\.go
         linters:
           - gosec
-  settings:
-    errcheck:
-      exclude-functions:
-        - fmt.Fprint
-        - fmt.Fprintf
-        - fmt.Fprintln
+          - errcheck
 `
 
 // DefaultSuite is written by `init` when the project has no .gochecks.yml.

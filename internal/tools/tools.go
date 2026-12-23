@@ -200,7 +200,7 @@ func Gosec() check.Check {
 		Binary:  "gosec",
 		Install: "go install github.com/securego/gosec/v2/cmd/gosec@latest",
 		Args: func(s check.Scope) []string {
-			return append([]string{"-fmt=json", "-quiet", "-no-fail"}, s.Patterns()...)
+			return append([]string{"-fmt=json", "-quiet", "-no-fail", "-exclude-generated"}, s.Patterns()...)
 		},
 		Parse: func(o check.Output) ([]check.Finding, error) {
 			var rep struct {

@@ -55,6 +55,21 @@ func TestGolangCILintParse(t *testing.T) {
 	}
 }
 
+func TestGosecArgsExcludeGeneratedFiles(t *testing.T) {
+	got := Gosec().Args(check.Scope{All: true})
+	want := []string{"-fmt=json", "-quiet", "-no-fail", "-exclude-generated", "./..."}
+
+	if len(got) != len(want) {
+		t.Fatalf("Args(All) = %v, want %v", got, want)
+	}
+
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("Args(All)[%d] = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
 func TestGosecParseCleanRunIsEmpty(t *testing.T) {
 	got, err := Gosec().Parse(check.Output{})
 	if err != nil || len(got) != 0 {

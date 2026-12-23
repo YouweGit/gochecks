@@ -15,7 +15,7 @@ go get -tool github.com/YouweGit/gochecks/cmd/gochecks@latest
 go tool gochecks init
 ```
 
-The pre-commit hook uses the binary on `PATH` if present, otherwise `go tool gochecks`.
+The pre-commit hook uses the version pinned in `go.mod` (`go tool gochecks`) if there is one, otherwise the binary on `PATH`. Run `gochecks init` again to update a hook installed by an older version.
 
 ### Try a local checkout
 

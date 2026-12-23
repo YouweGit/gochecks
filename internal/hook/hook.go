@@ -63,6 +63,10 @@ func Prefix(dir string) (string, error) {
 }
 
 // Block returns the hook snippet that runs the tool from the project directory.
+//
+// The version pinned in the project's go.mod (`go tool gochecks`) comes
+// first, so every developer and CI run the same version. The binary on PATH
+// is only a fallback for projects that do not pin gochecks.
 func Block(prefix string) string {
 	var b strings.Builder
 	b.WriteString(beginMarker + "\n")
@@ -71,12 +75,12 @@ func Block(prefix string) string {
 		fmt.Fprintf(&b, "cd %q || exit 1\n", prefix)
 	}
 
-	b.WriteString("if command -v gochecks >/dev/null 2>&1; then\n")
-	b.WriteString("  gochecks run --no-tui || exit $?\n")
-	b.WriteString("elif go tool -n gochecks >/dev/null 2>&1; then\n")
+	b.WriteString("if go tool -n gochecks >/dev/null 2>&1; then\n")
 	b.WriteString("  go tool gochecks run --no-tui || exit $?\n")
+	b.WriteString("elif command -v gochecks >/dev/null 2>&1; then\n")
+	b.WriteString("  gochecks run --no-tui || exit $?\n")
 	b.WriteString("else\n")
-	b.WriteString("  echo \"gochecks not found on PATH or as a go tool\" >&2\n")
+	b.WriteString("  echo \"gochecks not found as a go tool or on PATH\" >&2\n")
 	b.WriteString("  exit 2\n")
 	b.WriteString("fi\n")
 	b.WriteString(endMarker + "\n")

@@ -3,7 +3,9 @@ package hook
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -54,5 +56,82 @@ func TestInstallForeignHook(t *testing.T) {
 	data, _ := os.ReadFile(path)
 	if !strings.HasPrefix(string(data), foreign) || !strings.Contains(string(data), beginMarker) {
 		t.Errorf("chain lost the original or missed our block:\n%s", data)
+	}
+}
+
+// TestBlockPrefersPinnedTool runs the hook block with fake `go` and
+// `gochecks` commands on PATH, to check which one it picks.
+func TestBlockPrefersPinnedTool(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the hook is a POSIX shell script")
+	}
+
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("sh not found")
+	}
+
+	tests := []struct {
+		name     string
+		pinned   bool // `go tool gochecks` is available
+		onPath   bool // a gochecks binary is on PATH
+		want     string
+		wantCode int
+	}{
+		{name: "pinned and on PATH", pinned: true, onPath: true, want: "pinned"},
+		{name: "pinned only", pinned: true, want: "pinned"},
+		{name: "on PATH only", onPath: true, want: "path"},
+		{name: "neither", want: "gochecks not found", wantCode: 2},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			bin := t.TempDir()
+
+			// The fake go answers `go tool -n gochecks` and runs the pinned
+			// tool only when pinned is set.
+			goScript := "#!/bin/sh\nexit 1\n"
+			if tt.pinned {
+				goScript = "#!/bin/sh\n" +
+					"[ \"$1 $2\" = \"tool -n\" ] && exit 0\n" +
+					"[ \"$1 $2\" = \"tool gochecks\" ] && { echo pinned; exit 0; }\n" +
+					"exit 1\n"
+			}
+
+			writeScript(t, filepath.Join(bin, "go"), goScript)
+
+			if tt.onPath {
+				writeScript(t, filepath.Join(bin, "gochecks"), "#!/bin/sh\necho path\n")
+			}
+
+			cmd := exec.Command(sh, "-c", Block(""))
+			cmd.Dir = t.TempDir()
+			// Only the fake commands are on PATH, so real installs don't
+			// affect the result. The shell itself is started by absolute path.
+			cmd.Env = []string{"PATH=" + bin}
+
+			out, err := cmd.CombinedOutput()
+
+			code := 0
+
+			var exitErr *exec.ExitError
+			if errors.As(err, &exitErr) {
+				code = exitErr.ExitCode()
+			} else if err != nil {
+				t.Fatal(err)
+			}
+
+			if code != tt.wantCode || !strings.Contains(string(out), tt.want) {
+				t.Errorf("got exit %d, output %q; want exit %d, output containing %q", code, out, tt.wantCode, tt.want)
+			}
+		})
+	}
+}
+
+func writeScript(t *testing.T, path, content string) {
+	t.Helper()
+
+	if err := os.WriteFile(path, []byte(content), 0o755); err != nil { // #nosec G306 -- test script must be executable
+		t.Fatal(err)
 	}
 }
